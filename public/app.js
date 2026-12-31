@@ -1,11 +1,14 @@
 /* Work plans board.
    Stored data (db):
-     tasks/{id}: {mgr, order, title, q: {"1": {in, actions, status: ""|"on"|"off", notes}, ...}}
-       One task, one name; each quarter it belongs to (in: true) has its own actions, status and notes.
+     tasks/{id}: {mgr, order, title, q: {"1": {in, actions, weekly, status: ""|"on"|"off", notes, with: [person ids]}, ...}}
+       One task, one name; each quarter it belongs to (in: true) has its own actions (quarterly task), weekly task, status, notes and partners (with).
      talks/{id}: {mgr, q, text, done, at}   discussion notes of one manager in one quarter */
 const App = (() => {
   const $ = s => document.querySelector(s);
   const MGR = [['nirit', 'נירית'], ['sivan', 'סיון'], ['yael', 'יעל'], ['ribi', 'ריבי'], ['amit', 'עמית']].map(([id, name]) => ({ id, name }));
+  /* who a task can be shared with: the managers and Liel */
+  const TEAM = [['sivan', 'סיון'], ['ribi', 'ריבי'], ['nirit', 'נירית'], ['amit', 'עמית'], ['yael', 'יעל'], ['liel', 'ליאל']].map(([id, name]) => ({ id, name }));
+  const team = v => TEAM.filter(p => Array.isArray(v) && v.includes(p.id)).map(p => p.id), teamNames = v => team(v).map(id => TEAM.find(p => p.id === id).name).join(', ');
   const QN = ['1', '2', '3', '4'], MONTHS = { 1: 'ינואר עד מרץ', 2: 'אפריל עד יוני', 3: 'יולי עד ספטמבר', 4: 'אוקטובר עד דצמבר' };
   const mgrName = id => MGR.find(m => m.id === id)?.name || '';
   const view = { mgr: 'nirit', q: '1' };
@@ -26,7 +29,7 @@ const App = (() => {
   const quarters = t => QN.filter(q => inQ(t, q));
   const byOrder = ([a, x], [b, y]) => (x.order ?? 1e15) - (y.order ?? 1e15) || a.localeCompare(b);
   const tasksOf = (mgr, q, src = all('tasks')) => [...src].filter(([, t]) => t.mgr === mgr && (!q || inQ(t, q))).sort(byOrder);
-  const blank = t => !str(t.title).trim() && QN.every(q => !str(t.q?.[q]?.actions).trim() && !str(t.q?.[q]?.notes).trim() && !t.q?.[q]?.status);
+  const blank = t => !str(t.title).trim() && QN.every(q => !str(t.q?.[q]?.actions).trim() && !str(t.q?.[q]?.weekly).trim() && !str(t.q?.[q]?.notes).trim() && !t.q?.[q]?.status && !team(t.q?.[q]?.with).length);
 
   /* ---------- saving: one write at a time per document, only the fields that changed ---------- */
   const timers = new Map(), chain = new Map(); let failed = false;
@@ -100,27 +103,46 @@ const App = (() => {
     w.fresh = v => { if (document.activeElement !== t && t.value !== v) t.value = v; w.dataset.v = t.value; t.readOnly = !canWrite };
     w.area = t; return w;
   };
+  /* a button that shows the chosen people and opens a list of checkboxes; onpick gets the new list of ids */
+  const people = onpick => {
+    let now = []; const cks = TEAM.map(p => { const c = el('input', { type: 'checkbox', value: p.id, onchange: () => { now = TEAM.map(x => x.id).filter(id => id === p.id ? c.checked : now.includes(id)); paint(); place(); onpick(now) } }); return c });
+    const list = el('div', { className: 'team', popover: 'auto' }, ...TEAM.map((p, i) => el('label', {}, cks[i], p.name))); list.setAttribute('role', 'group'); list.setAttribute('aria-label', 'בשיתוף');
+    const b = el('button', { type: 'button', className: 'with' }), w = el('div', {}, b, list);
+    b.popoverTargetElement = list;
+    const shut = e => { if (!list.contains(e.target)) list.hidePopover() };
+    list.addEventListener('toggle', e => {
+      const open = e.newState === 'open'; b.setAttribute('aria-expanded', open);
+      window[open ? 'addEventListener' : 'removeEventListener']('scroll', shut, true); window[open ? 'addEventListener' : 'removeEventListener']('resize', shut);
+    });
+    const place = () => { const r = b.getBoundingClientRect(), h = TEAM.length * 44 + 14, up = r.bottom + h > innerHeight && r.top > h; list.style.right = Math.max(8, document.documentElement.clientWidth - r.right) + 'px'; list.style.top = (up ? r.top - h - 4 : Math.min(r.bottom + 4, Math.max(8, innerHeight - h - 8))) + 'px'; list.style.minWidth = r.width + 'px' };
+    list.addEventListener('beforetoggle', e => e.newState === 'open' && place());
+    const paint = () => { const n = teamNames(now); b.textContent = n || 'בחירה'; b.classList.toggle('none', !n); b.setAttribute('aria-label', 'בשיתוף: ' + (n || 'לא נבחר')); cks.forEach(c => c.checked = now.includes(c.value)) };
+    w.fresh = v => { now = team(v); paint(); b.disabled = !canWrite; if (!canWrite) list.matches(':popover-open') && list.hidePopover() };
+    w.fresh([]); return w;
+  };
   const rows = new Map(), notes = new Map(); let shown = '';
 
   function makeRow(id) {
     const { q } = view, path = 'tasks/' + id, get = () => all('tasks').get(id);
     const title = box('משימה שנתית', 'משימה שנתית', v => { edit(path, { title: v }); side() }, 400);
     const act = box('משימה רבעונית', 'מה צריך לעשות ברבעון הזה', v => edit(path, { q: { [q]: { actions: v } } }));
+    const wk = box('משימה שבועית', 'מה צריך לעשות כל שבוע', v => edit(path, { q: { [q]: { weekly: v } } }));
     const nt = box('הערות', 'הערות', v => edit(path, { q: { [q]: { notes: v } } }));
     title.area.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); act.area.focus() } });
-    for (const b of [title, act, nt]) b.area.addEventListener('blur', () => pend.has(path) && flush(path));
+    for (const b of [title, act, wk, nt]) b.area.addEventListener('blur', () => pend.has(path) && flush(path));
     const st = [['on', 'במסלול'], ['off', 'לא במסלול']].map(([s, l]) => { const b = el('button', { type: 'button', textContent: l, onclick: () => { edit(path, { q: { [q]: { status: get().q[q].status === s ? '' : s } } }, true); draw() } }); b.dataset.s = s; return b });
+    const wt = people(v => { edit(path, { q: { [q]: { with: v } } }, true); side() });
     const qs = QN.map(k => { const b = el('button', { type: 'button', textContent: 'Q' + k, onclick: () => toggleQ(id, [k], !inQ(get(), k)) }); b.dataset.k = k; return b });
     const every = el('button', { type: 'button', className: 'all', textContent: 'כל השנה', onclick: () => toggleQ(id, QN, true) });
     const del = el('button', { type: 'button', className: 'del', innerHTML: X, onclick: () => removeTask(id) });
     const cell = (c, l, ...k) => { const n = el('div', { className: 'cell ' + c }, ...k); n.setAttribute('role', 'cell'); n.dataset.l = l; return n };
     const group = el('div', { className: 'qs' }, ...qs, every); group.setAttribute('role', 'group'); group.setAttribute('aria-label', 'הרבעונים של המשימה');
     const sg = el('div', { className: 'st' }, ...st); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', 'סטטוס');
-    const row = el('div', { className: 'row' }, cell('c-title', '', title, group), cell('c-act', 'משימה רבעונית', act), cell('c-st', '', sg), cell('c-nt', 'הערות', nt), cell('c-del', '', del));
+    const row = el('div', { className: 'row' }, cell('c-title', '', title, group), cell('c-wt', 'בשיתוף', wt), cell('c-act', 'משימה רבעונית', act), cell('c-wk', 'משימה שבועית', wk), cell('c-st', '', sg), cell('c-nt', 'הערות', nt), cell('c-del', '', del));
     row.setAttribute('role', 'row'); row.dataset.id = id;
     row.patch = t => {
       const d = t.q[q] || {}, name = str(t.title) || 'משימה ללא שם';
-      title.fresh(str(t.title)); act.fresh(str(d.actions)); nt.fresh(str(d.notes));
+      title.fresh(str(t.title)); act.fresh(str(d.actions)); wk.fresh(str(d.weekly)); nt.fresh(str(d.notes)); wt.fresh(d.with);
       for (const b of st) { b.setAttribute('aria-pressed', d.status === b.dataset.s); b.disabled = !canWrite }
       for (const b of qs) { const on = inQ(t, b.dataset.k); b.setAttribute('aria-pressed', on); b.disabled = !canWrite; b.title = on ? 'המשימה ב-Q' + b.dataset.k : 'הוספת המשימה גם ל-Q' + b.dataset.k }
       every.hidden = quarters(t).length === 4 || !canWrite;
@@ -180,7 +202,7 @@ const App = (() => {
   }
 
   /* ---------- actions ---------- */
-  const newTask = (mgr, qs, order, title = '') => ({ mgr, order, title, q: Object.fromEntries(qs.map(q => [q, { in: true, actions: '', status: '', notes: '' }])) });
+  const newTask = (mgr, qs, order, title = '') => ({ mgr, order, title, q: Object.fromEntries(qs.map(q => [q, { in: true, actions: '', weekly: '', status: '', notes: '', with: [] }])) });
   const lastOrder = (mgr, src = all('tasks')) => Math.max(0, ...tasksOf(mgr, null, src).map(([, t]) => t.order || 0));
   async function addTask() {
     const id = newId();
@@ -194,7 +216,7 @@ const App = (() => {
     const changes = [];
     for (const k of ks) {
       if (inQ(t, k) === on) continue;
-      t.q[k] = { actions: '', status: '', notes: '', ...t.q[k], in: on };
+      t.q[k] = { actions: '', weekly: '', status: '', notes: '', with: team(t.q[view.q]?.with), ...t.q[k], in: on };
       const e = on && !blank(t) && emptyIn(src, t.mgr, k, id); if (e) { changes.push(['tasks/' + e[0], null]); src.delete(e[0]) }
     }
     const b = await commit([['tasks/' + id, t], ...changes]);
@@ -247,5 +269,5 @@ const App = (() => {
   const boot = d => { if (d?.view) { Object.assign(view, d.view) } if (Array.isArray(d?.pend)) for (const [p, v] of d.pend) pend.set(p, v); if (d?.talk) { $('#talk-new').value = d.talk; $('#talk-new').parentNode.dataset.v = d.talk } start().then(() => { flushAll(); window.Import?.restore?.(d?.imp) }) };
   hot?.ready ? hot.ready(boot) : addEventListener('DOMContentLoaded', () => boot(hot?.data));
 
-  return { $, el, box, MGR, QN, mgrName, view, all, tasksOf, inQ, quarters, blank, clone, str, newId, newTask, lastOrder, emptyIn, commit, toast, ask, go, count };
+  return { $, el, box, people, TEAM, team, MGR, QN, mgrName, view, all, tasksOf, inQ, quarters, blank, clone, str, newId, newTask, lastOrder, emptyIn, commit, toast, ask, go, count };
 })();
