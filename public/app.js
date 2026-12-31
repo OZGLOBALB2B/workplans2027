@@ -1,7 +1,7 @@
 /* Work plans board.
    Stored data (db):
      tasks/{id}: {mgr, order, title, q: {"1": {in, actions, weekly, status: ""|"on"|"off", notes, with: [person ids]}, ...}}
-       One task, one name; each quarter it belongs to (in: true) has its own actions (quarterly task), weekly task, status, notes and partners (with).
+       One task, one name; each quarter it belongs to (in: true) has its own actions (quarterly task), monthly actions (weekly, its first name), status, notes and partners (with).
      talks/{id}: {mgr, q, text, done, at}   discussion notes of one manager in one quarter */
 const App = (() => {
   const $ = s => document.querySelector(s);
@@ -124,9 +124,9 @@ const App = (() => {
 
   function makeRow(id) {
     const { q } = view, path = 'tasks/' + id, get = () => all('tasks').get(id);
-    const title = box('משימה שנתית', 'משימה שנתית', v => { edit(path, { title: v }); side() }, 400);
+    const title = box('מהלך שנתי', 'מהלך שנתי', v => { edit(path, { title: v }); side() }, 400);
     const act = box('משימה רבעונית', 'מה צריך לעשות ברבעון הזה', v => edit(path, { q: { [q]: { actions: v } } }));
-    const wk = box('משימה שבועית', 'מה צריך לעשות כל שבוע', v => edit(path, { q: { [q]: { weekly: v } } }));
+    const wk = box('פעולות חודשיות', 'פעולות מקדמות לחודש הקרוב', v => edit(path, { q: { [q]: { weekly: v } } }));
     const nt = box('הערות', 'הערות', v => edit(path, { q: { [q]: { notes: v } } }));
     title.area.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); act.area.focus() } });
     for (const b of [title, act, wk, nt]) b.area.addEventListener('blur', () => pend.has(path) && flush(path));
@@ -138,7 +138,7 @@ const App = (() => {
     const cell = (c, l, ...k) => { const n = el('div', { className: 'cell ' + c }, ...k); n.setAttribute('role', 'cell'); n.dataset.l = l; return n };
     const group = el('div', { className: 'qs' }, ...qs, every); group.setAttribute('role', 'group'); group.setAttribute('aria-label', 'הרבעונים של המשימה');
     const sg = el('div', { className: 'st' }, ...st); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', 'סטטוס');
-    const row = el('div', { className: 'row' }, cell('c-title', '', title, group), cell('c-wt', 'בשיתוף', wt), cell('c-act', 'משימה רבעונית', act), cell('c-wk', 'משימה שבועית', wk), cell('c-st', '', sg), cell('c-nt', 'הערות', nt), cell('c-del', '', del));
+    const row = el('div', { className: 'row' }, cell('c-title', '', title, group), cell('c-wt', 'בשיתוף', wt), cell('c-act', 'משימה רבעונית', act), cell('c-wk', 'פעולות חודשיות', wk), cell('c-st', '', sg), cell('c-nt', 'הערות', nt), cell('c-del', '', del));
     row.setAttribute('role', 'row'); row.dataset.id = id;
     row.patch = t => {
       const d = t.q[q] || {}, name = str(t.title) || 'משימה ללא שם';
@@ -151,10 +151,10 @@ const App = (() => {
     row.title_ = title.area; return row;
   }
   function makeNote(id) {
-    const path = 'talks/' + id, text = box('הערה לדיון', '', v => edit(path, { text: v }), 4000);
+    const path = 'talks/' + id, text = box('נושא לדיון הנהלה', '', v => edit(path, { text: v }), 4000);
     text.area.addEventListener('blur', () => pend.has(path) && flush(path));
     const ck = el('input', { type: 'checkbox', onchange: () => { edit(path, { done: ck.checked }, true); draw() } }); ck.setAttribute('aria-label', 'עלה לדיון');
-    const del = el('button', { type: 'button', className: 'del', innerHTML: X, onclick: async () => { const b = await commit([['talks/' + id, null]]); if (b) toast('ההערה נמחקה', () => commit(b)) } }); del.setAttribute('aria-label', 'מחיקת ההערה');
+    const del = el('button', { type: 'button', className: 'del', innerHTML: X, onclick: async () => { const b = await commit([['talks/' + id, null]]); if (b) toast('הנושא נמחק', () => commit(b)) } }); del.setAttribute('aria-label', 'מחיקת הנושא');
     const n = el('div', { className: 'note' }, el('label', { className: 'ck', title: 'עלה לדיון' }, ck), text, del);
     n.patch = d => { text.fresh(str(d.text)); ck.checked = !!d.done; ck.disabled = del.hidden = !canWrite; n.classList.toggle('done', !!d.done) };
     return n;

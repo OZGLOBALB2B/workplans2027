@@ -64,11 +64,11 @@ Reply with only one JSON object:
 
 Rules
 - Copy the file's own wording and language. Never invent, summarize, translate or improve. Leave a field "" when the file has nothing for it.
-- On the board, title is the annual task (משימה שנתית) and actions are what is done for it in one quarter (משימה רבעונית).
+- On the board, title is the annual task (מהלך שנתי, or משימה שנתית) and actions are what is done for it in one quarter (משימה רבעונית).
 - A task is a goal, project or main assignment. title is its short name. The steps, sub-tasks or activities under it are its actions, one per line (\\n), not separate tasks. If a row has only one text and no separate steps, put it in title and leave actions "".
 - quarters: one entry for each quarter the task touches. q is 1 to 4. Q1/רבעון 1/רבעון ראשון/ינואר-מרץ = 1, אפריל-יוני = 2, יולי-ספטמבר = 3, אוקטובר-דצמבר = 4. A single date or deadline gives the quarter of that date. A range gives each quarter in it. "כל השנה", "שוטף" or "Q1-Q4" gives all four. When steps are listed per quarter, put each step only in its own quarter. When the task spans several quarters and the steps are not divided, repeat the same actions in each. If nothing in the file says which quarter, use one entry with q 0. Do not guess.
 - status: "on" only if the file says it is on track (במסלול, בזמן, תקין, ירוק), "off" only if it says it is not (לא במסלול, בעיכוב, מאחר, אדום), otherwise "".
-- weekly: what is done every week in that quarter (משימה שבועית, פעילות שבועית), copied as written. "" when the file does not say something is weekly. Do not repeat it in actions.
+- weekly: the monthly or weekly actions in that quarter (פעולות חודשיות, הבטחה שבועית, משימה שבועית, פעילות שבועית), copied as written. "" when the file does not say something is monthly or weekly. Do not repeat it in actions.
 - with: the people the file says share the task (בשיתוף, שותפים), as ids: sivan (סיון), ribi (ריבי), nirit (נירית), amit (עמית), yael (יעל), liel (ליאל). Anyone else goes in notes as "בשיתוף: name". [] when nobody is named.
 - notes: the file's remarks, plus any other column with content (owner, KPI, budget, exact dates, priority), each on its own line as "column name: value".
 - manager: one of nirit (נירית), sivan (סיון), yael (יעל), ribi (ריבי), amit (עמית), only when the file or its name says whose plan or task it is, otherwise "". A person mentioned as a helper is not the manager.
@@ -99,7 +99,7 @@ Rules
     }
   }
   /* without Claude: plain tables whose column titles we recognise */
-  const COL = [['weekly', /שבוע|weekly/i], ['title', /משימה(?!\s*(?:רבעונ|שבוע))|פרויקט|יעד|מטרה|task/i], ['actions', /משימ\S*\s*רבעונ|פעולות|פעילות|צעדים|תיאור|פירוט|actions?/i], ['q', /רבעון|quarter|^q$/i], ['status', /סטטוס|מסלול|status/i], ['notes', /הערות|notes?/i], ['with', /בשיתוף|שותפ/], ['manager', /אחראי|מנהל|owner/i]];
+  const COL = [['weekly', /שבוע|חודשי(?!ם)|weekly|monthly/i], ['title', /(?:משימה|מהלך)(?!\s*(?:רבעונ|שבוע|חודשי))|פרויקט|יעד|מטרה|task/i], ['actions', /משימ\S*\s*רבעונ|פעולות|פעילות|צעדים|תיאור|פירוט|actions?/i], ['q', /רבעון|quarter|^q$/i], ['status', /סטטוס|מסלול|status/i], ['notes', /הערות|notes?/i], ['with', /בשיתוף|שותפ/], ['manager', /אחראי|מנהל|owner/i]];
   /* names in a "shared with" cell: people we know become ids, anyone else stays as text */
   const fix = s => str(s).replaceAll('סיוון', 'סיון');
   const names = s => { const ids = [], rest = []; for (const n of fix(s).split(/[,;\/+&\n|]| ו(?=[א-ת])/).map(n => n.trim()).filter(Boolean)) { const p = TEAM.find(p => p.name === n || 'ו' + p.name === n); p ? ids.push(p.id) : rest.push(n) } return { ids: team(ids), rest } };
@@ -231,27 +231,27 @@ Rules
     };
     if (bad.length) body.append(...bad.map(t => el('div', { className: 'warn', textContent: t })));
     const lost = [...items, ...talk], noM = lost.some(i => !i.mgr), noQ = items.some(i => i.parts.some(p => !p.q)) || talk.some(t => !t.q);
-    body.append(el('p', { textContent: `מצאנו ${count(items.length, 'משימה אחת', 'משימות')}${talk.length ? ` ו-${count(talk.length, 'הערה אחת לדיון', 'הערות לדיון')}` : ''}. בדקו שהתוכן נכון, תקנו מה שצריך ובטלו סימון של מה שלא רלוונטי.` }));
+    body.append(el('p', { textContent: `מצאנו ${count(items.length, 'משימה אחת', 'משימות')}${talk.length ? ` ו-${count(talk.length, 'נושא אחד לדיון', 'נושאים לדיון')}` : ''}. בדקו שהתוכן נכון, תקנו מה שצריך ובטלו סימון של מה שלא רלוונטי.` }));
     if (noM) body.append(el('div', { className: 'warn' }, 'בקובץ לא כתוב של מי חלק מהתוכן.', select('חבר הנהלה לכל הפריטים החסרים', mgrOpts('שיוך כולם אל…'), '', v => { if (v) { for (const i of [...lost, ...left]) i.mgr ||= v; again() } })));
     if (noQ) body.append(el('div', { className: 'warn' }, 'בקובץ לא כתוב לאיזה רבעון שייך חלק מהתוכן.', select('רבעון לכל הפריטים החסרים', [['0', 'שיבוץ כולם אל…'], ...QN.map(q => [q, 'Q' + q]), ['all', 'כל השנה']], '0', v => { if (v === '0') return; for (const i of items) setQ(i, v); for (const t of [...talk, ...left]) t.q ||= v === 'all' ? 1 : +v; again() })));
     for (const it of items) {
       const c = el('div', { className: 'pick' }), t = target(it), had = tasksOf(it.mgr).filter(([, x]) => !blank(x));
       const off = () => { c.classList.toggle('no', !it.on); foot() };
       const ms = select('חבר הנהלה', mgrOpts('בחירת שם'), it.mgr, v => { it.mgr = v; it.to = 'auto'; again() }); if (!it.mgr) ms.classList.add('need');
-      const name = area(it, 'title', 'משימה שנתית');
+      const name = area(it, 'title', 'מהלך שנתי');
       name.area.addEventListener('change', () => it.to === 'auto' && target(it) !== t && again());
       c.append(el('div', { className: 'pt pick0' }, tick(it, 'להוסיף את המשימה', off), name),
         el('div', { className: 'pm' }, el('label', { className: 'lab' }, 'של', ms), el('label', { className: 'lab' }, 'תיכנס בתור', select('יעד בטבלה', [['new', 'משימה חדשה'], ...had.map(([id, x]) => [id, 'תוספת ל: ' + (str(x.title).slice(0, 60) || 'משימה ללא שם')])], t, v => { it.to = v }))));
       for (const p of it.parts) {
         const qs = select('רבעון', p.q ? qOpts.slice(1) : [...qOpts, ['all', 'כל השנה']], String(p.q), v => { if (v === 'all') setQ(it, v); else { const other = it.parts.find(x => x !== p && x.q === +v); if (other) { mix(other, p); it.parts.splice(it.parts.indexOf(p), 1) } else p.q = +v } again() }); if (!p.q) qs.classList.add('need');
         const wt = people(v => p.with = v); wt.fresh(p.with);
-        c.append(el('div', { className: 'pp' }, el('label', {}, 'רבעון', qs), el('div', { className: 'pw' }, 'בשיתוף', wt), el('label', {}, 'משימה רבעונית', area(p, 'actions', 'משימה רבעונית')), el('label', {}, 'משימה שבועית', area(p, 'weekly', 'משימה שבועית')), el('label', {}, 'הערות', area(p, 'notes', 'הערות')), el('label', {}, 'סטטוס', select('סטטוס', [['', 'לא צוין'], ['on', 'במסלול'], ['off', 'לא במסלול']], p.status, v => p.status = v))));
+        c.append(el('div', { className: 'pp' }, el('label', {}, 'רבעון', qs), el('div', { className: 'pw' }, 'בשיתוף', wt), el('label', {}, 'משימה רבעונית', area(p, 'actions', 'משימה רבעונית')), el('label', {}, 'פעולות חודשיות', area(p, 'weekly', 'פעולות חודשיות')), el('label', {}, 'הערות', area(p, 'notes', 'הערות')), el('label', {}, 'סטטוס', select('סטטוס', [['', 'לא צוין'], ['on', 'במסלול'], ['off', 'לא במסלול']], p.status, v => p.status = v))));
       }
       off(); body.append(c);
     }
-    const lines = (title, note, list) => { if (!list.length) return; body.append(el('h3', { textContent: title }), ...(note ? [el('p', { className: 'mute', textContent: note })] : []), ...list.map(t => { const m = select('חבר הנהלה', mgrOpts('בחירת שם'), t.mgr, v => { t.mgr = v; foot() }), q = select('רבעון', qOpts, String(t.q), v => { t.q = +v; foot() }); return el('div', { className: 'lt' }, tick(t, 'להוסיף להערות לדיון', foot), area(t, 'text', 'הערה לדיון'), m, q) })) };
-    lines('הערות לדיון', '', talk);
-    lines('תוכן שלא שובץ', 'הטקסט הזה לא התאים לאף עמודה. סמנו שורה כדי להוסיף אותה להערות לדיון.', left);
+    const lines = (title, note, list) => { if (!list.length) return; body.append(el('h3', { textContent: title }), ...(note ? [el('p', { className: 'mute', textContent: note })] : []), ...list.map(t => { const m = select('חבר הנהלה', mgrOpts('בחירת שם'), t.mgr, v => { t.mgr = v; foot() }), q = select('רבעון', qOpts, String(t.q), v => { t.q = +v; foot() }); return el('div', { className: 'lt' }, tick(t, 'להוסיף לנושאים לדיון הנהלה', foot), area(t, 'text', 'נושא לדיון'), m, q) })) };
+    lines('נושאים לדיון הנהלה', '', talk);
+    lines('תוכן שלא שובץ', 'הטקסט הזה לא התאים לאף עמודה. סמנו שורה כדי להוסיף אותה לנושאים לדיון הנהלה.', left);
     dlg.replaceChildren(head('בדיקה לפני הוספה'), body, el('div', { className: 'if' }, info, go_)); dlg.scrollTop = 0; foot();
   }
   const setQ = (it, v) => { const i = it.parts.findIndex(p => !p.q); if (i < 0) return; const [p] = it.parts.splice(i, 1); for (const q of v === 'all' ? [1, 2, 3, 4] : [+v]) { const o = it.parts.find(x => x.q === q); if (o) mix(o, p); else it.parts.push({ ...p, q }) } it.parts.sort((a, b) => a.q - b.q) };
