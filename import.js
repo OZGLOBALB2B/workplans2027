@@ -68,7 +68,7 @@ Rules
 - A task is a goal, project or main assignment. title is its short name. The steps, sub-tasks or activities under it are its actions, one per line (\\n), not separate tasks. If a row has only one text and no separate steps, put it in title and leave actions "".
 - quarters: one entry for each quarter the task touches. q is 1 to 4. Q1/רבעון 1/רבעון ראשון/ינואר-מרץ = 1, אפריל-יוני = 2, יולי-ספטמבר = 3, אוקטובר-דצמבר = 4. A single date or deadline gives the quarter of that date. A range gives each quarter in it. "כל השנה", "שוטף" or "Q1-Q4" gives all four. When steps are listed per quarter, put each step only in its own quarter. When the task spans several quarters and the steps are not divided, repeat the same actions in each. If nothing in the file says which quarter, use one entry with q 0. Do not guess.
 - status: "on" only if the file says it is on track (במסלול, בזמן, תקין, ירוק), "off" only if it says it is not (לא במסלול, בעיכוב, מאחר, אדום), otherwise "".
-- weekly: what is done every week in that quarter (הבטחה שבועית, משימה שבועית, פעילות שבועית), copied as written. "" when the file does not say something is weekly. Do not repeat it in actions.
+- weekly: the monthly or weekly actions in that quarter (פעולות חודשיות, הבטחה שבועית, משימה שבועית, פעילות שבועית), copied as written. "" when the file does not say something is monthly or weekly. Do not repeat it in actions.
 - with: the people the file says share the task (בשיתוף, שותפים), as ids: sivan (סיון), ribi (ריבי), nirit (נירית), amit (עמית), yael (יעל), liel (ליאל). Anyone else goes in notes as "בשיתוף: name". [] when nobody is named.
 - notes: the file's remarks, plus any other column with content (owner, KPI, budget, exact dates, priority), each on its own line as "column name: value".
 - manager: one of nirit (נירית), sivan (סיון), yael (יעל), ribi (ריבי), amit (עמית), only when the file or its name says whose plan or task it is, otherwise "". A person mentioned as a helper is not the manager.
@@ -99,7 +99,7 @@ Rules
     }
   }
   /* without Claude: plain tables whose column titles we recognise */
-  const COL = [['weekly', /שבוע|weekly/i], ['title', /משימה(?!\s*(?:רבעונ|שבוע))|מהלך(?!\s*(?:רבעונ|שבוע))|פרויקט|יעד|מטרה|task/i], ['actions', /משימ\S*\s*רבעונ|פעולות|פעילות|צעדים|תיאור|פירוט|actions?/i], ['q', /רבעון|quarter|^q$/i], ['status', /סטטוס|מסלול|status/i], ['notes', /הערות|notes?/i], ['with', /בשיתוף|שותפ/], ['manager', /אחראי|מנהל|owner/i]];
+  const COL = [['weekly', /שבוע|חודשי(?!ם)|weekly|monthly/i], ['title', /(?:משימה|מהלך)(?!\s*(?:רבעונ|שבוע|חודשי))|פרויקט|יעד|מטרה|task/i], ['actions', /משימ\S*\s*רבעונ|פעולות|פעילות|צעדים|תיאור|פירוט|actions?/i], ['q', /רבעון|quarter|^q$/i], ['status', /סטטוס|מסלול|status/i], ['notes', /הערות|notes?/i], ['with', /בשיתוף|שותפ/], ['manager', /אחראי|מנהל|owner/i]];
   /* names in a "shared with" cell: people we know become ids, anyone else stays as text */
   const fix = s => str(s).replaceAll('סיוון', 'סיון');
   const names = s => { const ids = [], rest = []; for (const n of fix(s).split(/[,;\/+&\n|]| ו(?=[א-ת])/).map(n => n.trim()).filter(Boolean)) { const p = TEAM.find(p => p.name === n || 'ו' + p.name === n); p ? ids.push(p.id) : rest.push(n) } return { ids: team(ids), rest } };
@@ -245,7 +245,7 @@ Rules
       for (const p of it.parts) {
         const qs = select('רבעון', p.q ? qOpts.slice(1) : [...qOpts, ['all', 'כל השנה']], String(p.q), v => { if (v === 'all') setQ(it, v); else { const other = it.parts.find(x => x !== p && x.q === +v); if (other) { mix(other, p); it.parts.splice(it.parts.indexOf(p), 1) } else p.q = +v } again() }); if (!p.q) qs.classList.add('need');
         const wt = people(v => p.with = v); wt.fresh(p.with);
-        c.append(el('div', { className: 'pp' }, el('label', {}, 'רבעון', qs), el('div', { className: 'pw' }, 'בשיתוף', wt), el('label', {}, 'משימה רבעונית', area(p, 'actions', 'משימה רבעונית')), el('label', {}, 'הבטחה שבועית', area(p, 'weekly', 'הבטחה שבועית')), el('label', {}, 'הערות', area(p, 'notes', 'הערות')), el('label', {}, 'סטטוס', select('סטטוס', [['', 'לא צוין'], ['on', 'במסלול'], ['off', 'לא במסלול']], p.status, v => p.status = v))));
+        c.append(el('div', { className: 'pp' }, el('label', {}, 'רבעון', qs), el('div', { className: 'pw' }, 'בשיתוף', wt), el('label', {}, 'משימה רבעונית', area(p, 'actions', 'משימה רבעונית')), el('label', {}, 'פעולות חודשיות', area(p, 'weekly', 'פעולות חודשיות')), el('label', {}, 'הערות', area(p, 'notes', 'הערות')), el('label', {}, 'סטטוס', select('סטטוס', [['', 'לא צוין'], ['on', 'במסלול'], ['off', 'לא במסלול']], p.status, v => p.status = v))));
       }
       off(); body.append(c);
     }

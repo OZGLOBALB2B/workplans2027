@@ -1,7 +1,7 @@
 /* Work plans board.
    Stored data (db):
      tasks/{id}: {mgr, order, title, q: {"1": {in, actions, weekly, status: ""|"on"|"off", notes, with: [person ids]}, ...}}
-       One task, one name; each quarter it belongs to (in: true) has its own actions (quarterly task), weekly task, status, notes and partners (with).
+       One task, one name; each quarter it belongs to (in: true) has its own actions (quarterly task), monthly actions (weekly, its first name), status, notes and partners (with).
      talks/{id}: {mgr, q, text, done, at}   discussion notes of one manager in one quarter */
 const App = (() => {
   const $ = s => document.querySelector(s);
@@ -126,7 +126,7 @@ const App = (() => {
     const { q } = view, path = 'tasks/' + id, get = () => all('tasks').get(id);
     const title = box('מהלך שנתי', 'מהלך שנתי', v => { edit(path, { title: v }); side() }, 400);
     const act = box('משימה רבעונית', 'מה צריך לעשות ברבעון הזה', v => edit(path, { q: { [q]: { actions: v } } }));
-    const wk = box('הבטחה שבועית', 'מה צריך לעשות השבוע', v => edit(path, { q: { [q]: { weekly: v } } }));
+    const wk = box('פעולות חודשיות', 'פעולות מקדמות לחודש הקרוב', v => edit(path, { q: { [q]: { weekly: v } } }));
     const nt = box('הערות', 'הערות', v => edit(path, { q: { [q]: { notes: v } } }));
     title.area.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); act.area.focus() } });
     for (const b of [title, act, wk, nt]) b.area.addEventListener('blur', () => pend.has(path) && flush(path));
@@ -138,7 +138,7 @@ const App = (() => {
     const cell = (c, l, ...k) => { const n = el('div', { className: 'cell ' + c }, ...k); n.setAttribute('role', 'cell'); n.dataset.l = l; return n };
     const group = el('div', { className: 'qs' }, ...qs, every); group.setAttribute('role', 'group'); group.setAttribute('aria-label', 'הרבעונים של המשימה');
     const sg = el('div', { className: 'st' }, ...st); sg.setAttribute('role', 'group'); sg.setAttribute('aria-label', 'סטטוס');
-    const row = el('div', { className: 'row' }, cell('c-title', '', title, group), cell('c-wt', 'בשיתוף', wt), cell('c-act', 'משימה רבעונית', act), cell('c-wk', 'הבטחה שבועית', wk), cell('c-st', '', sg), cell('c-nt', 'הערות', nt), cell('c-del', '', del));
+    const row = el('div', { className: 'row' }, cell('c-title', '', title, group), cell('c-wt', 'בשיתוף', wt), cell('c-act', 'משימה רבעונית', act), cell('c-wk', 'פעולות חודשיות', wk), cell('c-st', '', sg), cell('c-nt', 'הערות', nt), cell('c-del', '', del));
     row.setAttribute('role', 'row'); row.dataset.id = id;
     row.patch = t => {
       const d = t.q[q] || {}, name = str(t.title) || 'משימה ללא שם';
